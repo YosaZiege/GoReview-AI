@@ -1,0 +1,8 @@
+/main
+/gorview
+/bin/
+*.test
+coverage.out
+.env
+.env.*
+!.env.example
