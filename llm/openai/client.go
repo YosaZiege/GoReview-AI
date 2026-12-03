@@ -53,14 +53,21 @@ type enrichResult struct {
 func (c *Client) Enrich(ctx context.Context, findings []core.Finding) ([]core.Finding, error) {
 	enriched := make([]core.Finding, len(findings))
 	copy(enriched, findings)
+	var firstErr error
 	for i, f := range enriched {
+		if err := ctx.Err(); err != nil {
+			return enriched, err
+		}
 		result, err := c.call(ctx, llm.BuildPrompt(f))
 		if err != nil {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("enrich finding %d: %w", i, err)
+			}
 			continue
 		}
 		applyResult(&enriched[i], result)
 	}
-	return enriched, nil
+	return enriched, firstErr
 }
 
 func (c *Client) call(ctx context.Context, prompt string) (*enrichResult, error) {
