@@ -70,13 +70,22 @@ instant, fully local analysis.`,
 	}
 }
 
-func run(_ *cobra.Command, args []string) error {
+func run(cmd *cobra.Command, args []string) error {
+	if flagFormat != "terminal" && flagFormat != "json" && flagFormat != "html" {
+		return fmt.Errorf("invalid output format %q", flagFormat)
+	}
+	if flagMinScore < 0 || flagMinScore > 100 {
+		return fmt.Errorf("min-score must be between 0 and 100")
+	}
+	if flagTimeout <= 0 || flagDeepTimeout <= 0 {
+		return fmt.Errorf("timeouts must be positive")
+	}
 	dir := "."
 	if len(args) > 0 {
 		dir = args[0]
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(flagTimeout)*time.Second)
+	ctx, cancel := context.WithTimeout(cmd.Context(), time.Duration(flagTimeout)*time.Second)
 	defer cancel()
 
 	var allFindings []core.Finding
@@ -84,7 +93,7 @@ func run(_ *cobra.Command, args []string) error {
 	// --- Go analysis ---
 	goFiles, err := golang.ParseDir(dir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "gorview: Go parse error: %v\n", err)
+		return fmt.Errorf("Go analysis: %w", err)
 	} else if len(goFiles) > 0 {
 		goDetectors := []detectors.Detector{
 			godstruct.Detector{},
@@ -97,7 +106,7 @@ func run(_ *cobra.Command, args []string) error {
 	// --- Python analysis ---
 	pyFiles, err := python.ParseDir(dir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "gorview: Python parse error: %v\n", err)
+		return fmt.Errorf("Python analysis: %w", err)
 	} else if len(pyFiles) > 0 {
 		pyDs := []pydetectors.Detector{
 			pygodclass.Detector{},
@@ -107,8 +116,7 @@ func run(_ *cobra.Command, args []string) error {
 	}
 
 	if len(goFiles) == 0 && len(pyFiles) == 0 {
-		fmt.Fprintf(os.Stderr, "gorview: no supported source files found in %s\n", dir)
-		return nil
+		return fmt.Errorf("no supported source files found in %s", dir)
 	}
 
 	// --deep implies --llm
@@ -139,6 +147,9 @@ func run(_ *cobra.Command, args []string) error {
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	report := core.NewReport(dir, allFindings)
 
 	// Output
@@ -167,8 +178,7 @@ func run(_ *cobra.Command, args []string) error {
 
 	// CI mode: fail if score is below threshold
 	if flagMinScore > 0 && report.Score < flagMinScore {
-		fmt.Fprintf(os.Stderr, "gorview: score %d < min-score %d\n", report.Score, flagMinScore)
-		os.Exit(1)
+		return fmt.Errorf("score %d < min-score %d", report.Score, flagMinScore)
 	}
 
 	return nil
