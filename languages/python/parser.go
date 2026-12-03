@@ -5,6 +5,7 @@ package python
 
 import (
 	"os"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -135,7 +136,7 @@ func ParseDir(dir string) ([]ParsedFile, error) {
 	for _, p := range paths {
 		pf, err := ParseFile(p)
 		if err != nil {
-			continue // best-effort: skip unreadable files
+			return nil, fmt.Errorf("reading %s: %w", p, err)
 		}
 		results = append(results, pf)
 	}
