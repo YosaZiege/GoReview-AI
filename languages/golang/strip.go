@@ -25,8 +25,8 @@ func StripSource(pf ParsedFile) string {
 		lb := pf.Fset.Position(fd.Body.Lbrace)
 		rb := pf.Fset.Position(fd.Body.Rbrace)
 		bodyLines := rb.Line - lb.Line - 1
-		if bodyLines <= 0 {
-			continue // empty body — leave as-is
+		if bodyLines < 0 {
+			bodyLines = 0
 		}
 		spans = append(spans, span{
 			start: lb.Offset,
