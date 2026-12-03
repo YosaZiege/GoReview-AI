@@ -38,7 +38,7 @@ func WalkGoFiles(root string) ([]string, error) {
 			return nil
 		}
 
-		if !strings.HasSuffix(path, ".go") {
+		if !d.Type().IsRegular() || !strings.HasSuffix(path, ".go") {
 			return nil
 		}
 
