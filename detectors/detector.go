@@ -16,21 +16,33 @@ type Detector interface {
 // RunAll executes all detectors concurrently and merges findings.
 // Respects ctx cancellation — cancelled detectors contribute no findings.
 func RunAll(ctx context.Context, ds []Detector, files []golang.ParsedFile) []core.Finding {
-	ch := make(chan []core.Finding, len(ds))
-	for _, d := range ds {
-		d := d
-		go func() {
+	type result struct {
+		index int
+		findings []core.Finding
+	}
+	ch := make(chan result, len(ds))
+	for i, d := range ds {
+		go func(i int, d Detector) {
 			select {
 			case <-ctx.Done():
-				ch <- nil
+				ch <- result{index: i}
 			default:
-				ch <- d.Detect(files)
+				ch <- result{index: i, findings: d.Detect(files)}
 			}
-		}()
+		}(i, d)
+	}
+	ordered := make([][]core.Finding, len(ds))
+	for range ds {
+		select {
+		case <-ctx.Done():
+			return nil
+		case r := <-ch:
+			ordered[r.index] = r.findings
+		}
 	}
 	var all []core.Finding
-	for range ds {
-		all = append(all, <-ch...)
+	for _, findings := range ordered {
+		all = append(all, findings...)
 	}
 	return all
 }
