@@ -39,7 +39,7 @@ func WalkPyFiles(root string) ([]string, error) {
 			}
 			return nil
 		}
-		if !strings.HasSuffix(path, ".py") {
+		if !d.Type().IsRegular() || !strings.HasSuffix(path, ".py") {
 			return nil
 		}
 		if gi != nil {
